@@ -323,10 +323,12 @@ class _RibbonState extends State<Ribbon> with SingleTickerProviderStateMixin {
       ]),
       RibbonGroup(label: 'الفقرة', wide: wide, maxWidth: 300, children: [
         ToolButton(
-          icon: d.rtl ? Icons.format_textdirection_r_to_l : Icons.format_textdirection_l_to_r,
-          label: d.rtl ? 'مستند RTL' : 'مستند LTR',
-          tooltip: 'الاتجاه الافتراضي للمستند',
-          onTap: () => ed.setDocRtl(!d.rtl),
+          icon: ed.activePara?.rtl == true
+              ? Icons.format_textdirection_r_to_l
+              : Icons.format_textdirection_l_to_r,
+          label: ed.activePara?.rtl == true ? 'فقرة RTL' : 'فقرة LTR',
+          tooltip: 'اتجاه الفقرة الحالية فقط',
+          onTap: ed.activePara != null ? ed.toggleActiveParaRtl : null,
         ),
         PopupMenuButton<double>(
           tooltip: 'تباعد الأسطر',

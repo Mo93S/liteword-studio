@@ -286,7 +286,8 @@ class EditorController extends ChangeNotifier {
         r.apply((s) => set(s, on));
       });
 
-  void setStyle(StyleAttrs Function(StyleAttrs) f) => _withRc((r) => r.apply(f));
+  void setStyle(StyleAttrs Function(StyleAttrs) f, {bool expandToWord = false}) =>
+      _withRc((r) => r.apply(f, expandToWord: expandToWord));
 
   void toggleBold() => toggleStyle((s) => s.bold, (s, on) => s.copyWith(bold: on));
   void toggleItalic() => toggleStyle((s) => s.italic, (s, on) => s.copyWith(italic: on));
@@ -294,9 +295,13 @@ class EditorController extends ChangeNotifier {
   void toggleStrike() => toggleStyle((s) => s.strike, (s, on) => s.copyWith(strike: on));
   void toggleSuper() => toggleStyle((s) => s.script == 1, (s, on) => s.copyWith(script: on ? 1 : 0));
   void toggleSub() => toggleStyle((s) => s.script == -1, (s, on) => s.copyWith(script: on ? -1 : 0));
-  void setFont(String f) => setStyle((s) => s.copyWith(font: f));
-  void setSize(double v) => setStyle((s) => s.copyWith(size: v.clamp(6, 96).toDouble()));
-  void bumpSize(double d) => setStyle((s) => s.copyWith(size: (s.size + d).clamp(6, 96).toDouble()));
+  void setFont(String f) =>
+      setStyle((s) => s.copyWith(font: f), expandToWord: true);
+  void setSize(double v) =>
+      setStyle((s) => s.copyWith(size: v.clamp(6, 96).toDouble()), expandToWord: true);
+  void bumpSize(double d) => setStyle(
+      (s) => s.copyWith(size: (s.size + d).clamp(6, 96).toDouble()),
+      expandToWord: true);
   void setColor(Color c) => setStyle((s) => s.copyWith(color: c.value));
   void setHighlight(Color? c) =>
       setStyle((s) => c == null ? s.copyWith(clearHighlight: true) : s.copyWith(highlight: c.value));
@@ -324,6 +329,14 @@ class EditorController extends ChangeNotifier {
   void toggleList(ListType t) => _para((p) => p.list = p.list == t ? ListType.none : t);
   void indent(int d) => _para((p) => p.level = (p.level + d).clamp(0, 3).toInt());
   void setParaRtl(bool? v) => _para((p) => p.rtl = v);
+
+  /// Toggles the direction of the current paragraph only (never the whole document).
+  void toggleActiveParaRtl() {
+    final p = activePara;
+    if (p == null) return;
+    final eff = p.rtl ?? detectRtl(p.rc.plain) ?? doc.rtl;
+    _para((_) => p.rtl = !eff);
+  }
   void setLineHeight(double h) => _para((p) => p.lineHeight = h);
 
   // ---------------------------------------- Enter (split) / Backspace (merge)

@@ -102,11 +102,25 @@ class RichTextController extends TextEditingController {
     return true;
   }
 
-  void apply(StyleAttrs Function(StyleAttrs) f) {
+  void apply(StyleAttrs Function(StyleAttrs) f, {bool expandToWord = false}) {
     final s = _effSel;
-    final restore = (!(selection.isValid && !selection.isCollapsed) && s.isValid && !s.isCollapsed) ? s : null;
+    final restore = (s.isValid && !s.isCollapsed) ? s : null;
     if (!s.isValid || s.isCollapsed) {
       typing = f(typing);
+      if (expandToWord && s.isValid && text.length > 1) {
+        // No selection: apply to the word under the caret so the change
+        // shows immediately, keeping its highlight intact.
+        final (start, end) = _wordRange(s.baseOffset);
+        if (end > start) {
+          for (var i = start; i < end && i < _styles.length; i++) {
+            _styles[i] = f(_styles[i]);
+          }
+          notifyListeners();
+          onStyleChanged?.call();
+          selection = TextSelection(baseOffset: start, extentOffset: end);
+          return;
+        }
+      }
       _lock = true;
       if (text.length == 1) _styles[0] = typing;
       notifyListeners();
@@ -117,9 +131,44 @@ class RichTextController extends TextEditingController {
     for (var i = a; i < b; i++) {
       _styles[i] = f(_styles[i]);
     }
+    if (expandToWord) typing = f(typing);
     notifyListeners();
     onStyleChanged?.call();
     if (restore != null) selection = restore;
+  }
+
+  /// Whether [ch] can be part of a word (letters, digits, marks).
+  static bool _isWordChar(String ch) {
+    final cu = ch.codeUnitAt(0);
+    if (cu <= 32) return false; // whitespace / control
+    // ASCII punctuation is a word separator.
+    if ((cu >= 33 && cu <= 47) || (cu >= 58 && cu <= 64) ||
+        (cu >= 91 && cu <= 96) || (cu >= 123 && cu <= 126)) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Word range (internal offsets, start inclusive / end exclusive) around [offset].
+  (int, int) _wordRange(int offset) {
+    final t = text;
+    final i0 = offset.clamp(1, t.length).toInt();
+    var start = i0;
+    while (start > 1 && _isWordChar(t[start - 1])) {
+      start--;
+    }
+    var end = i0;
+    while (end < t.length && _isWordChar(t[end])) {
+      end++;
+    }
+    return (start, end);
+  }
+
+  /// Selects only the word at [offset] (internal offset).
+  void selectWordAt(int offset) {
+    final (start, end) = _wordRange(offset);
+    if (end <= start) return;
+    selection = TextSelection(baseOffset: start, extentOffset: end);
   }
 
   void insertText(String s) {
